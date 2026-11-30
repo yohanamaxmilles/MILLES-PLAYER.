@@ -269,8 +269,12 @@ private fun MillesPlayerApp() {
                                             if (search.isBlank()) "Videos stored on your device will appear here." else "Try a different search.",
                                             Lime, foreground, muted, surface)
                                     }
-                                } else items(filtered, key = { it.id }) { video ->
-                                    VideoRow(video, surface, foreground, muted, dark) { activeVideo = video }
+                                } else items(if (tab == "Home") filtered.take(12) else filtered, key = { it.id }) { video ->
+                                    VideoRow(video, surface, foreground, muted, dark) {
+                                        recentlyPlayed.removeAll { it.id == video.id }
+                                        recentlyPlayed.add(0, video)
+                                        activeVideo = video
+                                    }
                                 }
                             }
                         }
