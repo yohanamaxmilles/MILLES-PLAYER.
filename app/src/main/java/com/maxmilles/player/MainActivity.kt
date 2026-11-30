@@ -107,7 +107,9 @@ private fun MillesPlayerApp() {
     var dark by remember { mutableStateOf(true) }
     var tab by remember { mutableStateOf("Home") }
     var videos by remember { mutableStateOf(emptyList<VideoItem>()) }
+    val recentlyPlayed = remember { mutableStateListOf<VideoItem>() }
     var activeVideo by remember { mutableStateOf<VideoItem?>(null) }
+    var folderFilter by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var permissionGranted by remember { mutableStateOf(hasVideoPermission(context)) }
@@ -134,7 +136,9 @@ private fun MillesPlayerApp() {
     val surface = if (dark) DarkSurface else Color.White
     val foreground = if (dark) Color(0xFFF5F5EF) else Color(0xFF191A16)
     val muted = if (dark) Color(0xFF92948A) else Color(0xFF77796F)
-    val filtered = videos.filter { it.name.contains(search, true) }
+    val filtered = (if (tab == "History") recentlyPlayed.toList() else videos)
+        .filter { it.name.contains(search, true) }
+        .filter { folderFilter == null || it.folder == folderFilter }
     val grouped = videos.groupBy { it.folder }.toSortedMap()
 
     MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Lime, surface = surface)
@@ -194,7 +198,7 @@ private fun MillesPlayerApp() {
                                     val selected = tab == label
                                     Box(Modifier.clip(CircleShape)
                                         .background(if (selected) Lime else surface)
-                                        .clickable { tab = label; search = "" }
+                                        .clickable { tab = label; search = ""; folderFilter = null }
                                         .padding(horizontal = 13.dp, vertical = 9.dp)) {
                                         Text(label, color = if (selected) Color(0xFF171910) else muted,
                                             fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
@@ -209,14 +213,34 @@ private fun MillesPlayerApp() {
                                 if (grouped.isEmpty()) item {
                                     EmptyCard("No folders found", "Folders with videos will appear here.", Lavender, foreground, muted, surface)
                                 } else items(grouped.keys.toList()) { folder ->
-                                    FolderItem(folder, grouped[folder]?.size ?: 0, surface, foreground, muted)
+                                    FolderItem(folder, grouped[folder]?.size ?: 0, surface, foreground, muted) {
+                                        folderFilter = folder
+                                        tab = "Library"
+                                    }
                                 }
                             }
-                            "History" -> item {
-                                EmptyCard("Nothing played yet", "Your recently played videos will appear here.", Lavender, foreground, muted, surface)
+                            "History" -> {
+                                if (filtered.isEmpty()) item {
+                                    EmptyCard("Nothing played yet", "Your recently played videos will appear here.", Lavender, foreground, muted, surface)
+                                } else items(if (tab == "Home") filtered.take(12) else filtered, key = { it.id }) { video ->
+                                    VideoRow(video, surface, foreground, muted, dark) {
+                                        recentlyPlayed.removeAll { it.id == video.id }
+                                        recentlyPlayed.add(0, video)
+                                        activeVideo = video
+                                    }
+                                }
                             }
                             else -> {
                                 item {
+                                    if (folderFilter != null) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("Folder: " + folderFilter, color = muted, fontSize = 11.sp,
+                                                modifier = Modifier.weight(1f))
+                                            Text("CLEAR", color = Lime, fontSize = 10.sp,
+                                                modifier = Modifier.clickable { folderFilter = null }.padding(6.dp))
+                                        }
+                                        Spacer(Modifier.height(8.dp))
+                                    }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(if (tab == "Home") "Recently added" else "Your library",
                                             color = foreground, fontSize = 19.sp, fontWeight = FontWeight.SemiBold,
@@ -285,9 +309,9 @@ private fun VideoRow(video: VideoItem, surface: Color, foreground: Color, muted:
 }
 
 @Composable
-private fun FolderItem(name: String, count: Int, surface: Color, foreground: Color, muted: Color) {
+private fun FolderItem(name: String, count: Int, surface: Color, foreground: Color, muted: Color, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(bottom = 9.dp).clip(RoundedCornerShape(15.dp))
-        .background(surface).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        .background(surface).clickable(onClick = onClick).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Lavender.copy(alpha = .18f)),
             contentAlignment = Alignment.Center) { Text("▰", color = Lavender, fontSize = 17.sp) }
         Spacer(Modifier.width(12.dp))
