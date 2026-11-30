@@ -32,7 +32,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
@@ -113,13 +116,19 @@ private fun MillesPlayerApp() {
     var search by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var permissionGranted by remember { mutableStateOf(hasVideoPermission(context)) }
+    val scope = rememberCoroutineScope()
 
     fun refresh() {
         if (hasVideoPermission(context)) {
             permissionGranted = true
-            loading = true
-            videos = scanVideos(context)
-            loading = false
+            scope.launch {
+                loading = true
+                try {
+                    videos = withContext(Dispatchers.IO) { scanVideos(context) }
+                } finally {
+                    loading = false
+                }
+            }
         }
     }
 
