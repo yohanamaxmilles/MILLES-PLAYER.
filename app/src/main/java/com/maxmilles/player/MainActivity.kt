@@ -57,12 +57,21 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun videoPermission(): String =
-    if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO
-    else Manifest.permission.READ_EXTERNAL_STORAGE
+private fun videoPermissions(): Array<String> = when {
+    Build.VERSION.SDK_INT >= 34 -> arrayOf(
+        Manifest.permission.READ_MEDIA_VIDEO,
+        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+    )
+    Build.VERSION.SDK_INT >= 33 -> arrayOf(Manifest.permission.READ_MEDIA_VIDEO)
+    else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+}
 
-private fun hasVideoPermission(context: Context): Boolean =
-    ContextCompat.checkSelfPermission(context, videoPermission()) == PackageManager.PERMISSION_GRANTED
+private fun hasVideoPermission(context: Context): Boolean {
+    val full = ContextCompat.checkSelfPermission(context, videoPermissions()[0]) == PackageManager.PERMISSION_GRANTED
+    val selected = Build.VERSION.SDK_INT >= 34 &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED
+    return full || selected
+}
 
 private fun scanVideos(context: Context): List<VideoItem> {
     val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
@@ -113,7 +122,7 @@ private fun MillesPlayerApp() {
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
+        ActivityResultContracts.RequestMultiplePermissions()
     ) {
         permissionGranted = hasVideoPermission(context)
         if (permissionGranted) refresh()
@@ -221,7 +230,7 @@ private fun MillesPlayerApp() {
                                         EmptyCard("Bring your videos together",
                                             "Allow video access to build your offline library.", Lime, foreground, muted, surface)
                                         Spacer(Modifier.height(12.dp))
-                                        Button(onClick = { permissionLauncher.launch(videoPermission()) },
+                                        Button(onClick = { permissionLauncher.launch(videoPermissions()) },
                                             colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Color(0xFF171910))) {
                                             Text("Allow video access")
                                         }
